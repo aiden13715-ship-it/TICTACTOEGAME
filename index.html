@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NEON FLUX TAC — No-Tie Tic-Tac-Toe</title>
+  <style>
+    :root{
+      --bg0:#030513; --bg1:#070a22;
+      --txt:rgba(245,250,255,.95); --muted:rgba(245,250,255,.72);
+      --cyan:#24f6ff; --mag:#b25bff; --lime:#7dff9c; --red:#ff4a7a; --amber:#ffd28a;
+      --panel:rgba(8,12,34,.64); --line:rgba(255,255,255,.12); --r:18px;
+      --shadow:0 20px 70px rgba(0,0,0,.50);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; color:var(--txt);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:
+        radial-gradient(900px 520px at 18% 18%, rgba(36,246,255,.14), transparent 60%),
+        radial-gradient(900px 520px at 82% 12%, rgba(178,91,255,.12), transparent 60%),
+        radial-gradient(900px 560px at 55% 88%, rgba(125,255,156,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+    .aurora{
+      position:fixed; inset:-60px; z-index:-4;
+      background:
+        radial-gradient(720px 280px at 22% 28%, rgba(36,246,255,.20), transparent 60%),
+        radial-gradient(680px 260px at 78% 18%, rgba(178,91,255,.16), transparent 60%),
+        radial-gradient(680px 260px at 55% 84%, rgba(125,255,156,.12), transparent 60%);
+      filter:blur(18px); opacity:.85;
+      animation: drift 10.5s ease-in-out infinite alternate;
+    }
+    @keyframes drift{0%{transform:translate(-14px,-10px) scale(1)}100%{transform:translate(14px,12px) scale(1.03)}}
+    .scanlines{
+      position:fixed; inset:0; z-index:-2; pointer-events:none;
+      background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 3px, rgba(0,0,0,.12) 4px);
+      mix-blend-mode:overlay; opacity:.34;
+    }
+
+    header{
+      position:sticky; top:0; z-index:10;
+      background:rgba(6,10,34,.55); backdrop-filter:blur(12px);
+      border-bottom:1px solid rgba(255,255,255,.10);
+      padding:14px 14px;
+    }
+    .wrap{max-width:1100px;margin:0 auto}
+    h1{
+      margin:0; font-size:18px; letter-spacing:.6px; text-transform:uppercase;
+      text-shadow:0 0 14px rgba(36,246,255,.18), 0 0 18px rgba(178,91,255,.15);
+    }
+    .sub{margin-top:6px;color:var(--muted);font-size:13px;line-height:1.35}
+
+    main{max-width:1100px;margin:0 auto;padding:14px;display:grid;gap:12px}
+    .grid{display:grid;gap:12px;grid-template-columns:1fr}
+    @media(min-width:980px){.grid{grid-template-columns:1.2fr .8fr}}
+
+    .card{
+      background:var(--panel); border:1px solid rgba(255,255,255,.12);
+      border-radius:var(--r); padding:14px; box-shadow:var(--shadow);
+      position:relative; overflow:hidden;
+    }
+    .card::before{
+      content:""; position:absolute; inset:-2px; pointer-events:none; filter:blur(10px); opacity:.9;
+      background:
+        radial-gradient(520px 160px at 18% 10%, rgba(36,246,255,.16), transparent 60%),
+        radial-gradient(520px 160px at 82% 0%, rgba(178,91,255,.12), transparent 60%),
+        radial-gradient(620px 160px at 50% 100%, rgba(125,255,156,.09), transparent 60%);
+    }
+    .card>*{position:relative}
+
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .row>*{flex:1;min-width:170px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+
+    select,button{
+      border-radius:14px; border:1px solid rgba(255,255,255,.14);
+      background:rgba(5,8,28,.68); color:var(--txt); outline:none;
+      padding:12px 12px;
+    }
+    button{
+      cursor:pointer; font-weight:950; letter-spacing:.35px; text-transform:uppercase;
+      background:linear-gradient(135deg, rgba(36,246,255,.55), rgba(178,91,255,.50));
+      box-shadow:0 14px 34px rgba(0,0,0,.35);
+      transition:transform .12s ease, filter .18s ease;
+    }
+    button:hover{transform:translateY(-1px);filter:brightness(1.08)}
+    button:active{transform:translateY(0) scale(.99)}
+    button:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+    .btnGhost{background:linear-gradient(135deg, rgba(36,246,255,.25), rgba(255,255,255,.08))}
+
+    .hud{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .pill{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 10px;border-radius:999px;font-size:12px;
+      background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+      box-shadow:0 0 0 1px rgba(36,246,255,.05) inset;
+    }
+    .pill strong{font-weight:900}
+
+    .boardWrap{display:grid;place-items:center;padding:10px}
+    canvas#board{
+      width:min(520px,100%);
+      aspect-ratio:1/1;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);
+      background:rgba(0,0,0,.18);
+    }
+
+    .log{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:12px;line-height:1.45;max-height:320px;overflow:auto;
+      padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.10);background:rgba(0,0,0,.22);
+    }
+    .good{color:var(--lime)} .bad{color:var(--red)} .warn{color:var(--amber)}
+
+    .toast{
+      position:fixed;left:50%;top:74px;transform:translateX(-50%);
+      z-index:55;padding:10px 14px;border-radius:999px;
+      background:rgba(6,10,34,.65);border:1px solid rgba(255,255,255,.16);
+      backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(0,0,0,.42);
+      font-size:13px;opacity:0;pointer-events:none;
+    }
+    .toast.show{animation:toastPop 1.25s ease-out both}
+    @keyframes toastPop{
+      0%{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.985)}
+      16%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+      82%{opacity:1}
+      100%{opacity:0;transform:translateX(-50%) translateY(-7px) scale(.99)}
+    }
+
+    /* Endgame overlay only */
+    .overlay{
+      position:fixed; inset:0; z-index:90; display:none;
+      align-items:center; justify-content:center; padding:16px;
+      background:rgba(0,0,0,.55); backdrop-filter:blur(12px);
+    }
+    .overlay.show{display:flex}
+    .overlayCard{
+      width:min(900px,100%); border-radius:22px; padding:16px;
+      border:1px solid rgba(255,255,255,.16); background:rgba(6,10,34,.74);
+      box-shadow:0 28px 80px rgba(0,0,0,.55); text-align:center;
+      animation:pop .6s ease-out both;
+    }
+    @keyframes pop{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+    .overlayTitle{
+      margin:0; font-size:22px; font-weight:1000; letter-spacing:.6px; text-transform:uppercase;
+      text-shadow:0 0 14px rgba(36,246,255,.28), 0 0 18px rgba(178,91,255,.22);
+    }
+    .overlayText{margin:10px 0 0;color:var(--muted);font-size:13px;line-height:1.4}
+    .overlayRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:center}
+    .overlayRow button{max-width:260px}
+  </style>
+</head>
+
+<body>
+  <div class="aurora"></div>
+  <div class="scanlines"></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="endOverlay">
+    <div class="overlayCard">
+      <h2 class="overlayTitle" id="endTitle">VICTORY SIGNAL</h2>
+      <p class="overlayText" id="endText">—</p>
+      <div class="overlayRow">
+        <button id="playAgainBtn">Play Again (RPS)</button>
+        <button id="closeEndBtn" class="btnGhost">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap">
+      <h1>NEON FLUX TAC — No-Tie Strategy Tic-Tac-Toe</h1>
+      <div class="sub">
+        First move is decided by <b>Rock Paper Scissors</b>. Then play the no-tie variant:
+        you only keep <b>3 marks</b> — placing a 4th <b>evaporates</b> your oldest.
+      </div>
+      <div class="hud" id="hud"></div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="row">
+        <div>
+          <label for="mode">Mode</label>
+          <select id="mode">
+            <option value="pvp">Player vs Player</option>
+            <option value="ai" selected>Player vs AI</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="rpsBtn">Play RPS to Decide First</button>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="resetBtn" class="btnGhost">Reset Board</button>
+        </div>
+      </div>
+
+      <!-- RPS Panel -->
+      <div class="rpsPane" style="margin-top:12px">
+        <div class="pill">
+          <strong>RPS Status:</strong>
+          <span id="rpsStatus" style="opacity:.85;">Not decided — play RPS.</span>
+        </div>
+
+        <div class="rpsGrid">
+          <div>
+            <div class="rpsTop">
+              <div class="pill"><strong>You:</strong> <span id="rpsYou">0</span></div>
+              <div class="pill"><strong>AI:</strong> <span id="rpsAI">0</span></div>
+              <div class="pill"><strong>First:</strong> <span id="firstOut">—</span></div>
+            </div>
+
+            <div class="rpsChoiceRow">
+              <button class="rpsBtn" id="btnRock"><span class="emoji">🪨</span>ROCK</button>
+              <button class="rpsBtn" id="btnPaper"><span class="emoji">📄</span>PAPER</button>
+              <button class="rpsBtn" id="btnScissors"><span class="emoji">✂️</span>SCISSORS</button>
+            </div>
+
+            <div class="hud" style="justify-content:center;margin-top:10px">
+              <span class="pill"><strong>Win once</strong> to start. Ties replay.</span>
+              <button id="skipBtn" class="btnGhost" style="max-width:260px;">Skip (random first)</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="pill"><strong>RPS Arena</strong> <span style="opacity:.75;">shake + reveal</span></div>
+            <div style="height:10px"></div>
+            <div class="rpsStage" id="rpsStage">
+              <div class="burst" id="rpsBurst"></div>
+              <div class="hands" id="hands">
+                <div class="hand" id="handYou">✊</div>
+                <div class="hand" id="handAi">✊</div>
+              </div>
+            </div>
+            <div class="hud" style="justify-content:center;margin-top:10px">
+              <span class="pill"><strong>Result:</strong> <span id="rpsResult">—</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="boardWrap">
+        <!-- ✅ Board is always visible -->
+        <canvas id="board" width="600" height="600" aria-label="Neon Flux Tac board"></canvas>
+      </div>
+
+      <div class="hud" style="justify-content:center;">
+        <span class="pill"><strong>Rule:</strong> 4th mark deletes your oldest mark</span>
+        <span class="pill"><strong>Win:</strong> 3-in-a-row</span>
+        <span class="pill"><strong>Tip:</strong> “Evap” can break your own blocks on purpose</span>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="pill"><strong>Status</strong> <span id="status" style="opacity:.85;">—</span></div>
+      <div class="hud" style="margin-top:10px">
+        <span class="pill"><strong>X marks:</strong> <span id="xCount">0</span>/3</span>
+        <span class="pill"><strong>O marks:</strong> <span id="oCount">0</span>/3</span>
+        <span class="pill"><strong>Moves:</strong> <span id="moveCount">0</span></span>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="pill"><strong>Game Log</strong> <span style="opacity:.75;">(use as process notes)</span></div>
+      <div class="log" id="log" style="margin-top:10px;"></div>
+
+      <div style="height:12px"></div>
+      <div class="row">
+        <button id="copyLogBtn">Copy Log</button>
+        <button id="clearLogBtn" class="btnGhost">Clear Log</button>
+      </div>
+    </aside>
+  </main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("board");
+  const ctx = canvas.getContext("2d");
+
+  const toastEl = $("toast");
+  const hudEl = $("hud");
+  const rpsStatus = $("rpsStatus");
+  const rpsYouEl = $("rpsYou");
+  const rpsAiEl = $("rpsAI");
+  const firstOut = $("firstOut");
+  const rpsResultEl = $("rpsResult");
+  const btnRock = $("btnRock");
+  const btnPaper = $("btnPaper");
+  const btnScissors = $("btnScissors");
+  const skipBtn = $("skipBtn");
+
+  const rpsStage = $("rpsStage");
+  const rpsBurst = $("rpsBurst");
+  const hands = $("hands");
+  const handYou = $("handYou");
+  const handAi = $("handAi");
+
+  const endOverlay = $("endOverlay");
+  const endTitle = $("endTitle");
+  const endText = $("endText");
+  const playAgainBtn = $("playAgainBtn");
+  const closeEndBtn = $("closeEndBtn");
+
+  let rpsGameState = {
+    locked: false,
+    scores: { player: 0, ai: 0 },
+    rounds: 0, 
+    maxRounds: 3,
+    playerChoice: null,
+    aiChoice: null,
+  };
+
+  // Define available choices
+  const choices = ["rock", "paper", "scissors"];
+
+  // Helper to show toast messages
+  function toast(msg) {
+    toastEl.textContent =
